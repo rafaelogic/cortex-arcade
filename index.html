@@ -1,0 +1,1851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cortex Arcade | Brain Training Suite</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght==400;600&display=swap" rel="stylesheet">
+    <!-- Icons -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.1/lucide.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        orbitron: ['Orbitron', 'sans-serif'],
+                        rajdhani: ['Rajdhani', 'sans-serif'],
+                    },
+                    colors: {
+                        neon: {
+                            blue: '#00f3ff',
+                            purple: '#bc13fe',
+                            green: '#0aff0a',
+                            red: '#ff003c',
+                            yellow: '#fcee0a',
+                            orange: '#ff9900',
+                            teal: '#00ffff',
+                            pink: '#ff00aa' // New color for Pattern Matrix
+                        },
+                        dark: {
+                            bg: '#05050a',
+                            card: '#0f1016',
+                            surface: '#1a1b26'
+                        }
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'glow': 'glow 2s ease-in-out infinite alternate',
+                    },
+                    keyframes: {
+                        glow: {
+                            '0%': { boxShadow: '0 0 5px currentColor, 0 0 10px currentColor' },
+                            '100%': { boxShadow: '0 0 10px currentColor, 0 0 20px currentColor' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #05050a;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f1016; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1a1b26; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #2d3748; 
+        }
+
+        .glass-panel {
+            background: rgba(15, 16, 22, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 243, 255, 0.1);
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.5);
+        }
+
+        .neon-text {
+            text-shadow: 0 0 5px rgba(0, 243, 255, 0.5);
+        }
+
+        .game-btn {
+            transition: all 0.1s ease;
+        }
+        .game-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Grid for Sequence Game */
+        .sequence-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+        .seq-btn {
+            aspect-ratio: 1;
+            border-radius: 1rem;
+            border: 2px solid rgba(255,255,255,0.1);
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .seq-btn.active {
+            filter: brightness(1.5);
+            box-shadow: 0 0 30px currentColor;
+            transform: scale(0.98);
+        }
+
+        /* Reflex Grid */
+        #reflex-grid {
+            grid-template-columns: repeat(5, 1fr);
+        }
+
+        /* Dual Task Matrix Canvas */
+        #dual-task-canvas {
+            background-color: #0d0d13;
+            border: 1px solid #1a1b26;
+            cursor: crosshair;
+        }
+
+        /* Path Finder Grid */
+        #path-finder-grid {
+            grid-template-columns: repeat(4, 1fr);
+            aspect-ratio: 1;
+        }
+        .path-cell {
+            aspect-ratio: 1;
+            border: 1px solid #1a1b26;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+        .path-cell.start {
+            background-color: #0aff0a40;
+            box-shadow: 0 0 10px #0aff0a;
+        }
+        .path-cell.end {
+            background-color: #ff003c40;
+            box-shadow: 0 0 10px #ff003c;
+        }
+        .path-cell.path-visible {
+            background-color: #00f3ff80 !important;
+        }
+        .path-cell.player-path {
+            background-color: #bc13fe !important;
+            border-color: #bc13fe !important;
+            box-shadow: 0 0 8px #bc13fe;
+        }
+
+        /* Pattern Matrix Grid */
+        #matrix-main-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+            max-width: 400px;
+            aspect-ratio: 1;
+            margin: 0 auto 2rem;
+            padding: 4px;
+            background-color: #1a1b26;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(255, 0, 170, 0.3);
+        }
+        .matrix-cell {
+            aspect-ratio: 1;
+            background-color: #0d0d13;
+            border: 1px solid #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.1s;
+        }
+        .matrix-cell.missing {
+            background-color: #05050a;
+            border: 2px dashed #ff00aa;
+        }
+        .matrix-cell svg {
+            width: 70%;
+            height: 70%;
+            fill: none;
+            stroke-width: 4;
+            stroke-linecap: round;
+        }
+
+        #matrix-options-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+        .matrix-option {
+            aspect-ratio: 1;
+            background-color: #0d0d13;
+            border: 2px solid #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.1s;
+        }
+        .matrix-option:hover {
+            border-color: #ff00aa;
+            box-shadow: 0 0 10px #ff00aa80;
+        }
+        .matrix-option.selected {
+            border-color: #0aff0a;
+            box-shadow: 0 0 15px #0aff0a;
+        }
+
+
+        /* Utility */
+        .hidden { display: none !important; }
+        
+        /* CRT Scanline Effect */
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                to bottom,
+                rgba(255,255,255,0),
+                rgba(255,255,255,0) 50%,
+                rgba(0,0,0,0.1) 50%,
+                rgba(0,0,0,0.1)
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0.3;
+        }
+    </style>
+</head>
+<body class="font-rajdhani h-screen flex flex-col">
+
+    <!-- CRT Overlay -->
+    <div class="scanlines"></div>
+
+    <!-- Header -->
+    <header class="p-4 flex justify-between items-center border-b border-gray-800 bg-dark-card z-10">
+        <div class="flex items-center gap-2">
+            <i data-lucide="brain-circuit" class="text-neon-blue h-8 w-8"></i>
+            <h1 class="font-orbitron text-2xl font-bold text-white tracking-wider neon-text">CORTEX<span class="text-neon-blue">ARCADE</span></h1>
+        </div>
+        <div class="flex items-center gap-4">
+            <button id="mute-btn" class="p-2 rounded-full hover:bg-gray-800 transition text-neon-blue border border-neon-blue/30">
+                <i data-lucide="volume-2" class="h-5 w-5"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 relative overflow-hidden flex items-center justify-center p-4">
+        
+        <!-- Background Decoration -->
+        <div class="absolute inset-0 z-0 opacity-20 pointer-events-none">
+            <div class="absolute top-1/4 left-1/4 w-96 h-96 bg-neon-purple rounded-full blur-[128px]"></div>
+            <div class="absolute bottom-1/4 right-1/4 w-96 h-96 bg-neon-blue rounded-full blur-[128px]"></div>
+        </div>
+
+        <!-- MENU VIEW -->
+        <div id="menu-view" class="z-10 w-full max-w-6xl animate-fade-in">
+            <div class="text-center mb-12">
+                <h2 class="text-4xl md:text-6xl font-orbitron font-bold mb-4 text-white">SYSTEM READY</h2>
+                <p class="text-xl text-gray-400">Select a neural training module designed to enhance cognitive function.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6">
+                <!-- Game Card 1: Sequence -->
+                <div class="glass-panel p-6 rounded-2xl hover:border-neon-green transition cursor-pointer group flex flex-col" onclick="gameApp.loadGame('sequence')">
+                    <div class="h-12 w-12 rounded-full bg-neon-green/20 flex items-center justify-center mb-4 group-hover:scale-110 transition">
+                        <i data-lucide="zap" class="text-neon-green h-6 w-6"></i>
+                    </div>
+                    <div class="flex-1 mb-4">
+                        <h3 class="text-2xl font-orbitron font-bold mb-2 text-white">Neuro Sequence</h3>
+                        <p class="text-gray-400 text-sm">Test your short-term memory capacity by replicating complex light and sound patterns.</p>
+                    </div>
+                    <div class="flex justify-between items-end">
+                        <div class="text-xs font-mono text-neon-green">STATUS: ACTIVE</div>
+                        <div class="text-xs font-mono text-gray-400">BEST: <span id="best-sequence" class="text-white font-bold">0</span></div>
+                    </div>
+                </div>
+
+                <!-- Game Card 2: Stroop -->
+                <div class="glass-panel p-6 rounded-2xl hover:border-neon-purple transition cursor-pointer group flex flex-col" onclick="gameApp.loadGame('stroop')">
+                    <div class="h-12 w-12 rounded-full bg-neon-purple/20 flex items-center justify-center mb-4 group-hover:scale-110 transition">
+                        <i data-lucide="split" class="text-neon-purple h-6 w-6"></i>
+                    </div>
+                    <div class="flex-1 mb-4">
+                        <h3 class="text-2xl font-orbitron font-bold mb-2 text-white">Chroma Logic</h3>
+                        <p class="text-gray-400 text-sm">Override cognitive dissonance. Match text meaning, ignore ink color. Speed is key.</p>
+                    </div>
+                    <div class="flex justify-between items-end">
+                        <div class="text-xs font-mono text-neon-purple">STATUS: ACTIVE</div>
+                        <div class="text-xs font-mono text-gray-400">BEST: <span id="best-stroop" class="text-white font-bold">0</span></div>
+                    </div>
+                </div>
+
+                <!-- Game Card 3: Reflex -->
+                <div class="glass-panel p-6 rounded-2xl hover:border-neon-red transition cursor-pointer group flex flex-col" onclick="gameApp.loadGame('reflex')">
+                    <div class="h-12 w-12 rounded-full bg-neon-red/20 flex items-center justify-center mb-4 group-hover:scale-110 transition">
+                        <i data-lucide="target" class="text-neon-red h-6 w-6"></i>
+                    </div>
+                    <div class="flex-1 mb-4">
+                        <h3 class="text-2xl font-orbitron font-bold mb-2 text-white">Reflex Grid</h3>
+                        <p class="text-gray-400 text-sm">High-velocity target acquisition. Click the active nodes before they decay.</p>
+                    </div>
+                    <div class="flex justify-between items-end">
+                        <div class="text-xs font-mono text-neon-red">STATUS: ACTIVE</div>
+                        <div class="text-xs font-mono text-gray-400">BEST: <span id="best-reflex" class="text-white font-bold">0</span></div>
+                    </div>
+                </div>
+                
+                <!-- Game Card 4: Dual Task -->
+                <div class="glass-panel p-6 rounded-2xl hover:border-neon-yellow transition cursor-pointer group flex flex-col" onclick="gameApp.loadGame('dual')">
+                    <div class="h-12 w-12 rounded-full bg-neon-yellow/20 flex items-center justify-center mb-4 group-hover:scale-110 transition">
+                        <i data-lucide="layout-grid" class="text-neon-yellow h-6 w-6"></i>
+                    </div>
+                    <div class="flex-1 mb-4">
+                        <h3 class="text-2xl font-orbitron font-bold mb-2 text-white">Dual Task Matrix</h3>
+                        <p class="text-gray-400 text-sm">Manage parallel processes: track a moving dot and solve arithmetic problems simultaneously.</p>
+                    </div>
+                    <div class="flex justify-between items-end">
+                        <div class="text-xs font-mono text-neon-yellow">STATUS: ACTIVE</div>
+                        <div class="text-xs font-mono text-gray-400">BEST: <span id="best-dual" class="text-white font-bold">0</span></div>
+                    </div>
+                </div>
+
+                <!-- Game Card 5: Path Finder -->
+                <div class="glass-panel p-6 rounded-2xl hover:border-neon-teal transition cursor-pointer group flex flex-col" onclick="gameApp.loadGame('pathfinder')">
+                    <div class="h-12 w-12 rounded-full bg-neon-teal/20 flex items-center justify-center mb-4 group-hover:scale-110 transition">
+                        <i data-lucide="route" class="text-neon-teal h-6 w-6"></i>
+                    </div>
+                    <div class="flex-1 mb-4">
+                        <h3 class="text-2xl font-orbitron font-bold mb-2 text-white">Path Finder</h3>
+                        <p class="text-gray-400 text-sm">Memorize and recreate the shortest path between two points on a 4x4 grid.</p>
+                    </div>
+                    <div class="flex justify-between items-end">
+                        <div class="text-xs font-mono text-neon-teal">STATUS: ACTIVE</div>
+                        <div class="text-xs font-mono text-gray-400">BEST: <span id="best-pathfinder" class="text-white font-bold">0</span></div>
+                    </div>
+                </div>
+                
+                 <!-- Game Card 6: Pattern Matrix (NEW GAME) -->
+                <div class="glass-panel p-6 rounded-2xl hover:border-neon-pink transition cursor-pointer group flex flex-col" onclick="gameApp.loadGame('matrix')">
+                    <div class="h-12 w-12 rounded-full bg-neon-pink/20 flex items-center justify-center mb-4 group-hover:scale-110 transition">
+                        <i data-lucide="scan-line" class="text-neon-pink h-6 w-6"></i>
+                    </div>
+                    <div class="flex-1 mb-4">
+                        <h3 class="text-2xl font-orbitron font-bold mb-2 text-white">Pattern Matrix</h3>
+                        <p class="text-gray-400 text-sm">Analyze the 3x3 pattern grid and select the option that completes the missing piece.</p>
+                    </div>
+                    <div class="flex justify-between items-end">
+                        <div class="text-xs font-mono text-neon-pink">STATUS: ACTIVE</div>
+                        <div class="text-xs font-mono text-gray-400">BEST: <span id="best-matrix" class="text-white font-bold">0</span></div>
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+
+        <!-- GAME CONTAINER -->
+        <div id="game-container" class="hidden z-10 w-full max-w-2xl glass-panel rounded-2xl p-6 md:p-8 relative">
+            <!-- Game Header -->
+            <div class="flex justify-between items-center mb-8 pb-4 border-b border-gray-700">
+                <div>
+                    <h2 id="game-title" class="text-2xl font-orbitron font-bold text-white">GAME TITLE</h2>
+                    <p id="game-instruction" class="text-sm text-gray-400">Instructions go here</p>
+                </div>
+                <div class="text-right">
+                    <div class="text-xs text-gray-500 font-mono uppercase">Score</div>
+                    <div id="score-display" class="text-3xl font-orbitron font-bold text-neon-blue">0</div>
+                </div>
+            </div>
+
+            <!-- Game Viewports -->
+            
+            <!-- 1. Sequence Game -->
+            <div id="game-sequence" class="hidden text-center">
+                <div class="sequence-grid mb-8">
+                    <button data-id="0" class="seq-btn bg-neon-green/20 border-neon-green/50 text-neon-green"></button>
+                    <button data-id="1" class="seq-btn bg-neon-red/20 border-neon-red/50 text-neon-red"></button>
+                    <button data-id="2" class="seq-btn bg-neon-yellow/20 border-neon-yellow/50 text-neon-yellow"></button>
+                    <button data-id="3" class="seq-btn bg-neon-blue/20 border-neon-blue/50 text-neon-blue"></button>
+                </div>
+                <div id="sequence-message" class="h-8 text-xl font-bold text-white tracking-widest">WATCH</div>
+            </div>
+
+            <!-- 2. Stroop/Chroma Game -->
+            <div id="game-stroop" class="hidden flex flex-col items-center">
+                <div class="w-full bg-gray-900 h-2 rounded-full mb-6 overflow-hidden">
+                    <div id="stroop-timer" class="bg-neon-purple h-full w-full transition-all duration-100 ease-linear"></div>
+                </div>
+                
+                <div class="mb-12 text-center">
+                    <p class="text-gray-500 text-sm mb-2 uppercase tracking-widest">Select the color of the ink</p>
+                    <h1 id="stroop-word" class="text-6xl md:text-8xl font-black font-orbitron tracking-wider transition-all">RED</h1>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4 w-full max-w-md">
+                    <button class="stroop-btn p-4 rounded-lg border border-gray-600 hover:bg-gray-800 text-xl font-bold" data-color="red">RED</button>
+                    <button class="stroop-btn p-4 rounded-lg border border-gray-600 hover:bg-gray-800 text-xl font-bold" data-color="blue">BLUE</button>
+                    <button class="stroop-btn p-4 rounded-lg border border-gray-600 hover:bg-gray-800 text-xl font-bold" data-color="green">GREEN</button>
+                    <button class="stroop-btn p-4 rounded-lg border border-gray-600 hover:bg-gray-800 text-xl font-bold" data-color="yellow">YELLOW</button>
+                </div>
+            </div>
+
+            <!-- 3. Reflex Game -->
+            <div id="game-reflex" class="hidden">
+                 <div class="flex justify-between mb-2 text-mono text-sm text-gray-400">
+                    <span>Time: <span id="reflex-time">30</span>s</span>
+                    <span>Accuracy: <span id="reflex-acc">100</span>%</span>
+                 </div>
+                 <div id="reflex-grid" class="grid grid-cols-5 gap-2 aspect-square w-full bg-dark-bg p-2 rounded-xl border border-gray-800">
+                     <!-- Generated via JS -->
+                 </div>
+            </div>
+
+            <!-- 4. Dual Task Matrix -->
+            <div id="game-dual" class="hidden flex flex-col items-center">
+                <div class="w-full flex justify-between items-center mb-4">
+                    <div class="text-lg font-orbitron font-bold text-neon-yellow">
+                        MATH: <span id="dual-math-problem">5 + 3</span>
+                    </div>
+                    <div class="text-lg font-orbitron font-bold text-neon-yellow">
+                        TASK: <span id="dual-task-status"></span>
+                    </div>
+                </div>
+                
+                <canvas id="dual-task-canvas" class="w-full rounded-xl" width="500" height="300"></canvas>
+                
+                <div class="mt-6 grid grid-cols-4 gap-4 w-full max-w-sm mx-auto">
+                    <button class="dual-math-btn p-3 rounded-lg bg-gray-800 text-white font-bold hover:bg-neon-yellow hover:text-black transition" data-val="1">1</button>
+                    <button class="dual-math-btn p-3 rounded-lg bg-gray-800 text-white font-bold hover:bg-neon-yellow hover:text-black transition" data-val="2">2</button>
+                    <button class="dual-math-btn p-3 rounded-lg bg-gray-800 text-white font-bold hover:bg-neon-yellow hover:text-black transition" data-val="3">3</button>
+                    <button class="dual-math-btn p-3 rounded-lg bg-gray-800 text-white font-bold hover:bg-neon-yellow hover:text-black transition" data-val="4">4</button>
+                    <button class="dual-math-btn p-3 rounded-lg bg-gray-800 text-white font-bold hover:bg-neon-yellow hover:text-black transition" data-val="5">5</button>
+                    <button class="dual-math-btn p-3 rounded-lg bg-gray-800 text-white font-bold hover:bg-neon-yellow hover:text-black transition" data-val="6">6</button>
+                    <button class="dual-math-btn p-3 rounded-lg bg-gray-800 text-white font-bold hover:bg-neon-yellow hover:text-black transition" data-val="7">7</button>
+                    <button class="dual-math-btn p-3 rounded-lg bg-gray-800 text-white font-bold hover:bg-neon-yellow hover:text-black transition" data-val="8">8</button>
+                    <button class="dual-math-btn p-3 rounded-lg bg-gray-800 text-white font-bold hover:bg-neon-yellow hover:text-black transition" data-val="9">9</button>
+                    <button class="dual-math-btn p-3 rounded-lg bg-gray-800 text-white font-bold hover:bg-neon-yellow hover:text-black transition" data-val="0">0</button>
+                    <button id="dual-clear" class="p-3 rounded-lg bg-gray-700 text-white font-bold hover:bg-gray-500 transition col-span-1">CLR</button>
+                    <button id="dual-submit" class="p-3 rounded-lg bg-neon-blue text-black font-bold hover:bg-white transition col-span-1">SUBMIT</button>
+                </div>
+
+                <div id="dual-input" class="mt-4 text-4xl font-orbitron text-white min-h-10 border-b border-gray-700 w-full max-w-sm text-center"></div>
+            </div>
+
+            <!-- 5. Path Finder -->
+            <div id="game-pathfinder" class="hidden flex flex-col items-center">
+                <div class="w-full flex justify-between items-center mb-6">
+                    <div class="text-xl font-orbitron font-bold text-neon-teal">
+                        ROUND: <span id="path-round">1</span>
+                    </div>
+                    <div class="text-xl font-orbitron font-bold text-neon-teal">
+                        STAGE: <span id="path-stage">MEMORIZE</span>
+                    </div>
+                </div>
+
+                <div id="path-finder-grid" class="grid gap-0 w-full max-w-md mx-auto bg-dark-bg border-4 border-gray-800">
+                    <!-- JS Injected Cells -->
+                </div>
+            </div>
+            
+            <!-- 6. Pattern Matrix (NEW GAME) -->
+            <div id="game-matrix" class="hidden flex flex-col items-center">
+                <p class="text-center text-lg text-gray-300 mb-4">Identify the missing piece (Row 3, Column 3)</p>
+                <div id="matrix-main-grid">
+                    <!-- 3x3 cells generated by JS -->
+                </div>
+                
+                <p class="text-center text-xs text-neon-pink/70 font-mono mb-4 uppercase tracking-widest">Select the correct option below</p>
+                
+                <div id="matrix-options-grid">
+                    <!-- 8 options generated by JS -->
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="mt-8 flex justify-center gap-4">
+                <button onclick="gameApp.returnToMenu()" class="px-6 py-2 rounded border border-gray-600 hover:bg-gray-800 text-gray-300 font-rajdhani font-bold uppercase text-sm tracking-widest">
+                    Abort Module
+                </button>
+            </div>
+        </div>
+
+        <!-- GAME OVER OVERLAY -->
+        <div id="game-over-modal" class="hidden absolute inset-0 z-50 bg-black/90 flex items-center justify-center backdrop-blur-sm">
+            <div class="glass-panel p-8 rounded-2xl text-center max-w-sm w-full border-neon-red transform scale-100 animate-pulse-fast">
+                <h2 class="text-4xl font-orbitron font-bold text-white mb-2">MODULE FAILED</h2>
+                <div class="text-6xl font-bold text-neon-red mb-4" id="final-score">0</div>
+                <p class="text-gray-400 mb-6" id="game-over-message">Cognitive capacity limit reached.</p>
+
+                <!-- Leaderboard Display -->
+                <div class="bg-dark-bg/80 rounded-lg p-4 mb-6 border border-gray-800 text-left">
+                    <h4 class="text-xs font-mono text-neon-blue mb-3 uppercase tracking-widest border-b border-gray-800 pb-1">Neural Records (Top 5)</h4>
+                    <ul id="leaderboard-list" class="space-y-2 text-sm font-rajdhani">
+                        <!-- JS Injected -->
+                    </ul>
+                </div>
+                
+                <div class="flex flex-col gap-3">
+                    <button onclick="gameApp.restartGame()" class="w-full py-3 bg-neon-blue text-black font-bold font-orbitron uppercase hover:bg-white transition rounded">
+                        Retry Module
+                    </button>
+                    <button onclick="gameApp.returnToMenu()" class="w-full py-3 border border-gray-600 text-gray-400 hover:text-white hover:border-white transition rounded font-rajdhani font-bold uppercase">
+                        Return to Hub
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- AUDIO ENGINE & GAME LOGIC -->
+    <script>
+        // --- AUDIO ENGINE (Web Audio API) ---
+        class AudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.masterGain = null;
+                this.isMuted = false;
+                this.oscillators = [];
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    this.masterGain = this.ctx.createGain();
+                    this.masterGain.connect(this.ctx.destination);
+                    this.masterGain.gain.value = 0.3; // Master volume
+                    this.startAmbientDrone();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                if (this.masterGain) {
+                    this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : 0.3, this.ctx.currentTime, 0.1);
+                }
+                return this.isMuted;
+            }
+
+            playTone(freq, type = 'sine', duration = 0.1, detune = 0, volume = 0.1) {
+                if (!this.ctx || this.isMuted) return;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = type;
+                osc.frequency.value = freq;
+                osc.detune.value = detune;
+
+                gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            }
+
+            playWin() {
+                this.playTone(440, 'triangle', 0.1);
+                setTimeout(() => this.playTone(554, 'triangle', 0.1), 100);
+                setTimeout(() => this.playTone(659, 'triangle', 0.2), 200);
+            }
+
+            playFail() {
+                this.playTone(150, 'sawtooth', 0.3, 0, 0.2);
+                this.playTone(140, 'sawtooth', 0.3, -50, 0.2);
+            }
+
+            startAmbientDrone() {
+                if (!this.ctx || this.oscillators.length > 0) return;
+
+                // Low frequency drone for sci-fi atmosphere
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                const filter = this.ctx.createBiquadFilter();
+
+                osc.type = 'sawtooth';
+                osc.frequency.value = 50;
+                
+                filter.type = 'lowpass';
+                filter.frequency.value = 200;
+
+                // LFO for filter to make it breathe
+                const lfo = this.ctx.createOscillator();
+                lfo.frequency.value = 0.1;
+                const lfoGain = this.ctx.createGain();
+                lfoGain.gain.value = 100;
+                lfo.connect(lfoGain);
+                lfoGain.connect(filter.frequency);
+                lfo.start();
+
+                gain.gain.value = 0.05;
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start();
+
+                this.oscillators.push(osc, lfo);
+            }
+        }
+
+        // --- GAME LOGIC ---
+
+        const audio = new AudioEngine();
+        
+        // Initialize icons safely after external scripts load
+        window.addEventListener('load', () => {
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+            Leaderboard.init(); // Initialize Leaderboard
+        });
+
+        // LEADERBOARD SYSTEM
+        const Leaderboard = {
+            key: 'cortex_arcade_scores_v3', // Updated key for new games
+            data: { sequence: [], stroop: [], reflex: [], dual: [], pathfinder: [], matrix: [] }, // Added matrix
+            
+            init() {
+                const stored = localStorage.getItem(this.key);
+                if(stored) this.data = JSON.parse(stored);
+                this.updateMenuUI();
+            },
+
+            add(game, score) {
+                if(!this.data[game]) this.data[game] = [];
+                
+                this.data[game].push({
+                    score: score,
+                    date: new Date().toLocaleDateString(undefined, {month:'short', day:'numeric'})
+                });
+                
+                // Sort descending
+                this.data[game].sort((a,b) => b.score - a.score);
+                
+                // Keep top 5
+                this.data[game] = this.data[game].slice(0, 5);
+                
+                this.save();
+                this.updateMenuUI();
+            },
+
+            save() {
+                localStorage.setItem(this.key, JSON.stringify(this.data));
+            },
+
+            getBest(game) {
+                return this.data[game][0]?.score || 0;
+            },
+            
+            updateMenuUI() {
+                document.getElementById('best-sequence').textContent = this.getBest('sequence');
+                document.getElementById('best-stroop').textContent = this.getBest('stroop');
+                document.getElementById('best-reflex').textContent = this.getBest('reflex');
+                document.getElementById('best-dual').textContent = this.getBest('dual');
+                document.getElementById('best-pathfinder').textContent = this.getBest('pathfinder');
+                document.getElementById('best-matrix').textContent = this.getBest('matrix'); // New game update
+            },
+
+            renderList(game, containerId) {
+                const list = document.getElementById(containerId);
+                list.innerHTML = '';
+                
+                if(this.data[game].length === 0) {
+                    list.innerHTML = '<li class="text-center text-gray-600 italic">No data recorded</li>';
+                    return;
+                }
+
+                this.data[game].forEach((entry, i) => {
+                    const isTop = i === 0;
+                    const colorClass = isTop ? 'text-neon-yellow' : 'text-gray-400';
+                    
+                    const li = document.createElement('li');
+                    li.className = 'flex justify-between items-center';
+                    li.innerHTML = `
+                        <span class="${colorClass}">
+                            <span class="font-mono inline-block w-6 text-gray-600 text-xs">#${i+1}</span>
+                            ${entry.date}
+                        </span>
+                        <span class="font-bold ${isTop ? 'text-neon-yellow' : 'text-white'}">${entry.score}</span>
+                    `;
+                    list.appendChild(li);
+                });
+            }
+        };
+
+        // Mute Button Logic
+        const muteBtn = document.getElementById('mute-btn');
+        muteBtn.addEventListener('click', () => {
+            audio.init(); // Ensure audio starts on user interaction
+            const muted = audio.toggleMute();
+            const icon = muteBtn.querySelector('svg');
+            if(muted) {
+                muteBtn.innerHTML = '<i data-lucide="volume-x" class="h-5 w-5"></i>';
+                muteBtn.classList.add('text-gray-500', 'border-gray-500');
+                muteBtn.classList.remove('text-neon-blue', 'border-neon-blue/30');
+            } else {
+                muteBtn.innerHTML = '<i data-lucide="volume-2" class="h-5 w-5"></i>';
+                muteBtn.classList.remove('text-gray-500', 'border-gray-500');
+                muteBtn.classList.add('text-neon-blue', 'border-neon-blue/30');
+            }
+            
+            // Re-render icons if available
+            if (typeof lucide !== 'undefined') {
+                lucide.createIcons();
+            }
+        });
+
+        const gameApp = {
+            state: {
+                current: null,
+                score: 0,
+                active: false
+            },
+            
+            elements: {
+                menu: document.getElementById('menu-view'),
+                gameContainer: document.getElementById('game-container'),
+                title: document.getElementById('game-title'),
+                instruction: document.getElementById('game-instruction'),
+                score: document.getElementById('score-display'),
+                modal: document.getElementById('game-over-modal'),
+                finalScore: document.getElementById('final-score'),
+                gameOverMessage: document.getElementById('game-over-message'),
+                views: {
+                    sequence: document.getElementById('game-sequence'),
+                    stroop: document.getElementById('game-stroop'),
+                    reflex: document.getElementById('game-reflex'),
+                    dual: document.getElementById('game-dual'),
+                    pathfinder: document.getElementById('game-pathfinder'),
+                    matrix: document.getElementById('game-matrix') // New Game View
+                }
+            },
+
+            games: {
+                // --- GAME 1: NEURO SEQUENCE ---
+                sequence: {
+                    sequence: [],
+                    playerSequence: [],
+                    colors: ['green', 'red', 'yellow', 'blue'],
+                    sounds: [329.63, 440, 554.37, 659.25], // E, A, C#, E
+                    
+                    start() {
+                        this.sequence = [];
+                        this.playerSequence = [];
+                        this.nextRound();
+                    },
+
+                    nextRound() {
+                        gameApp.state.active = false; // Lock input
+                        this.playerSequence = [];
+                        this.sequence.push(Math.floor(Math.random() * 4));
+                        
+                        const msg = document.getElementById('sequence-message');
+                        msg.textContent = "WATCH PATTERN";
+                        msg.className = "h-8 text-xl font-bold text-neon-blue tracking-widest animate-pulse";
+
+                        let i = 0;
+                        const interval = setInterval(() => {
+                            this.flash(this.sequence[i]);
+                            i++;
+                            if (i >= this.sequence.length) {
+                                clearInterval(interval);
+                                setTimeout(() => {
+                                    gameApp.state.active = true;
+                                    msg.textContent = "REPEAT PATTERN";
+                                    msg.className = "h-8 text-xl font-bold text-white tracking-widest";
+                                }, 500);
+                            }
+                        }, 800);
+                    },
+
+                    flash(index) {
+                        const btns = document.querySelectorAll('.seq-btn');
+                        const btn = btns[index];
+                        btn.classList.add('active');
+                        audio.playTone(this.sounds[index], 'sine', 0.3);
+                        setTimeout(() => btn.classList.remove('active'), 400);
+                    },
+
+                    handleInput(index) {
+                        if (!gameApp.state.active) return;
+                        
+                        this.flash(index);
+                        this.playerSequence.push(parseInt(index));
+
+                        // Check correctness
+                        if (this.playerSequence[this.playerSequence.length - 1] !== this.sequence[this.playerSequence.length - 1]) {
+                            gameApp.gameOver();
+                            return;
+                        }
+
+                        // Round complete?
+                        if (this.playerSequence.length === this.sequence.length) {
+                            gameApp.updateScore(gameApp.state.score + 1);
+                            setTimeout(() => this.nextRound(), 1000);
+                        }
+                    }
+                },
+
+                // --- GAME 2: CHROMA LOGIC (STROOP) ---
+                stroop: {
+                    timer: null,
+                    timeLeft: 0,
+                    maxTime: 0,
+                    colors: [
+                        { name: 'RED', hex: '#ff003c', val: 'red' },
+                        { name: 'BLUE', hex: '#00f3ff', val: 'blue' },
+                        { name: 'GREEN', hex: '#0aff0a', val: 'green' },
+                        { name: 'YELLOW', hex: '#fcee0a', val: 'yellow' }
+                    ],
+                    currentAnswer: '',
+
+                    start() {
+                        this.maxTime = 3000; // Start with 3 seconds
+                        this.nextRound();
+                    },
+
+                    nextRound() {
+                        if(!gameApp.state.active) return;
+
+                        // Difficulty scaling
+                        this.maxTime = Math.max(1000, 3000 - (gameApp.state.score * 100));
+
+                        const wordObj = this.colors[Math.floor(Math.random() * this.colors.length)];
+                        const inkObj = this.colors[Math.floor(Math.random() * this.colors.length)];
+                        
+                        this.currentAnswer = inkObj.val;
+
+                        const wordEl = document.getElementById('stroop-word');
+                        wordEl.textContent = wordObj.name;
+                        wordEl.style.color = inkObj.hex;
+                        
+                        // Random animation
+                        wordEl.style.transform = `scale(${0.9 + Math.random()*0.2}) rotate(${Math.random()*10 - 5}deg)`;
+
+                        this.startTimer();
+                    },
+
+                    startTimer() {
+                        const bar = document.getElementById('stroop-timer');
+                        const startTime = Date.now();
+                        
+                        if(this.timer) cancelAnimationFrame(this.timer);
+
+                        const update = () => {
+                            if(!gameApp.state.active) return;
+                            const elapsed = Date.now() - startTime;
+                            const pct = 100 - (elapsed / this.maxTime * 100);
+                            
+                            bar.style.width = `${Math.max(0, pct)}%`;
+
+                            if (pct <= 0) {
+                                gameApp.gameOver();
+                            } else {
+                                this.timer = requestAnimationFrame(update);
+                            }
+                        };
+                        this.timer = requestAnimationFrame(update);
+                    },
+
+                    handleInput(color) {
+                        if (color === this.currentAnswer) {
+                            gameApp.updateScore(gameApp.state.score + 1);
+                            audio.playTone(800, 'sine', 0.1);
+                            this.nextRound();
+                        } else {
+                            gameApp.gameOver();
+                        }
+                    }
+                },
+
+                // --- GAME 3: REFLEX GRID ---
+                reflex: {
+                    gridSize: 25,
+                    activeIndices: [],
+                    decayTimer: null,
+                    roundTimer: null,
+                    totalClicks: 0,
+                    hits: 0,
+                    timeLimit: 30,
+
+                    start() {
+                        this.timeLimit = 30;
+                        this.totalClicks = 0;
+                        this.hits = 0;
+                        this.spawnRate = 1000;
+                        
+                        this.renderGrid();
+                        this.startTimer();
+                        this.loop();
+                    },
+
+                    renderGrid() {
+                        const grid = document.getElementById('reflex-grid');
+                        grid.innerHTML = '';
+                        for(let i=0; i<this.gridSize; i++) {
+                            const cell = document.createElement('div');
+                            cell.className = 'w-full h-full bg-gray-800 rounded cursor-pointer transition-colors duration-100 border border-gray-700';
+                            cell.dataset.index = i;
+                            cell.addEventListener('mousedown', (e) => this.handleClick(i, cell));
+                            grid.appendChild(cell);
+                        }
+                    },
+
+                    startTimer() {
+                        const timeEl = document.getElementById('reflex-time');
+                        const start = Date.now();
+                        this.roundTimer = setInterval(() => {
+                            if(!gameApp.state.active) return;
+                            const diff = Math.floor((Date.now() - start) / 1000);
+                            const remaining = 30 - diff;
+                            timeEl.textContent = remaining;
+                            
+                            if(remaining <= 0) {
+                                gameApp.gameOver();
+                            }
+                        }, 1000);
+                    },
+
+                    loop() {
+                        if(!gameApp.state.active) return;
+                        
+                        // Spawn a target
+                        const index = Math.floor(Math.random() * this.gridSize);
+                        const cells = document.getElementById('reflex-grid').children;
+                        const cell = cells[index];
+
+                        if(!cell.classList.contains('bg-neon-red')) {
+                            cell.classList.remove('bg-gray-800');
+                            cell.classList.add('bg-neon-red', 'shadow-[0_0_10px_#ff003c]');
+                            cell.dataset.active = 'true';
+                            
+                            // Auto decay if not clicked
+                            const decayTime = Math.max(600, 2000 - (gameApp.state.score * 50));
+                            
+                            setTimeout(() => {
+                                if(gameApp.state.active && cell.dataset.active === 'true') {
+                                    this.deactivate(cell);
+                                }
+                            }, decayTime);
+                        }
+
+                        // Speed up spawning based on score
+                        const nextSpawn = Math.max(400, 1000 - (gameApp.state.score * 30));
+                        this.decayTimer = setTimeout(() => this.loop(), nextSpawn);
+                    },
+
+                    handleClick(index, cell) {
+                        if(!gameApp.state.active) return;
+                        this.totalClicks++;
+                        
+                        if(cell.dataset.active === 'true') {
+                            this.hits++;
+                            gameApp.updateScore(gameApp.state.score + 1);
+                            audio.playTone(600 + (Math.random()*200), 'square', 0.05);
+                            this.deactivate(cell);
+                            
+                            // Visual feedback
+                            cell.classList.add('bg-white');
+                            setTimeout(() => cell.classList.remove('bg-white'), 50);
+                        } else {
+                            audio.playTone(100, 'sawtooth', 0.1);
+                        }
+
+                        // Update Accuracy
+                        const acc = Math.floor((this.hits / this.totalClicks) * 100) || 100;
+                        document.getElementById('reflex-acc').textContent = acc;
+                    },
+
+                    deactivate(cell) {
+                        cell.classList.remove('bg-neon-red', 'shadow-[0_0_10px_#ff003c]');
+                        cell.classList.add('bg-gray-800');
+                        cell.dataset.active = 'false';
+                    }
+                },
+                
+                // --- GAME 4: DUAL TASK MATRIX ---
+                dual: {
+                    canvas: null,
+                    ctx: null,
+                    animationFrame: null,
+                    dot: { x: 250, y: 150, dx: 2, dy: 1, radius: 10 },
+                    math: { problem: '', answer: 0, solved: 0 },
+                    input: '',
+                    inputEl: document.getElementById('dual-input'),
+                    statusEl: document.getElementById('dual-task-status'),
+                    
+                    start() {
+                        this.canvas = document.getElementById('dual-task-canvas');
+                        this.ctx = this.canvas.getContext('2d');
+                        
+                        // Setup event listeners once
+                        if (!this.canvas.dataset.listeners) {
+                            document.querySelectorAll('.dual-math-btn').forEach(btn => {
+                                btn.addEventListener('click', (e) => this.handleNumberInput(e.currentTarget.dataset.val));
+                            });
+                            document.getElementById('dual-clear').addEventListener('click', () => this.handleClear());
+                            document.getElementById('dual-submit').addEventListener('click', () => this.handleSubmit());
+                            this.canvas.dataset.listeners = 'true';
+                        }
+                        
+                        // Reset state
+                        this.input = '';
+                        this.dot.x = this.canvas.width / 2;
+                        this.dot.y = this.canvas.height / 2;
+                        this.dot.dx = (Math.random() > 0.5 ? 1 : -1) * 2;
+                        this.dot.dy = (Math.random() > 0.5 ? 1 : -1) * 1;
+                        this.math.solved = 0;
+                        this.updateInputUI();
+                        this.nextMathProblem();
+                        
+                        // Start animation loop
+                        this.animate();
+                    },
+                    
+                    nextMathProblem() {
+                        const num1 = Math.floor(Math.random() * 10) + 1;
+                        const num2 = Math.floor(Math.random() * 10) + 1;
+                        const op = Math.random() < 0.5 ? '+' : '-';
+                        
+                        let problem = `${num1} ${op} ${num2}`;
+                        let answer = op === '+' ? num1 + num2 : num1 - num2;
+
+                        // Ensure positive answers for simplicity
+                        if (answer < 0) return this.nextMathProblem(); 
+                        
+                        this.math.problem = problem;
+                        this.math.answer = answer;
+                        document.getElementById('dual-math-problem').textContent = problem;
+                        this.statusEl.textContent = `AWAITING SUBMIT`;
+                        this.statusEl.classList.remove('text-neon-red', 'text-neon-green');
+                        this.statusEl.classList.add('text-white');
+                    },
+
+                    handleNumberInput(val) {
+                        if (!gameApp.state.active || this.input.length >= 3) return;
+                        this.input += val;
+                        this.updateInputUI();
+                        audio.playTone(400, 'square', 0.05, 0, 0.05);
+                    },
+
+                    handleClear() {
+                        if (!gameApp.state.active) return;
+                        this.input = '';
+                        this.updateInputUI();
+                        audio.playTone(200, 'square', 0.05, 0, 0.05);
+                    },
+
+                    handleSubmit() {
+                        if (!gameApp.state.active) return;
+                        const userAns = parseInt(this.input);
+                        
+                        if (userAns === this.math.answer) {
+                            // Correct
+                            this.math.solved++;
+                            gameApp.updateScore(gameApp.state.score + 1);
+                            audio.playTone(1000, 'sine', 0.1);
+                            this.statusEl.textContent = `CORRECT! +1`;
+                            this.statusEl.classList.remove('text-neon-red', 'text-white');
+                            this.statusEl.classList.add('text-neon-green');
+                            this.nextMathProblem();
+                            this.input = '';
+                        } else {
+                            // Incorrect - Game Over
+                            gameApp.gameOver();
+                            this.statusEl.textContent = `INCORRECT!`;
+                            this.statusEl.classList.remove('text-neon-green', 'text-white');
+                            this.statusEl.classList.add('text-neon-red');
+                        }
+                        this.updateInputUI();
+                    },
+
+                    updateInputUI() {
+                        this.inputEl.textContent = this.input || '...';
+                    },
+
+                    animate() {
+                        if (!gameApp.state.active) return;
+
+                        const W = this.canvas.width;
+                        const H = this.canvas.height;
+                        const R = this.dot.radius;
+
+                        // 1. Clear Canvas
+                        this.ctx.fillStyle = '#0d0d13';
+                        this.ctx.fillRect(0, 0, W, H);
+
+                        // 2. Update Dot Position
+                        this.dot.x += this.dot.dx;
+                        this.dot.y += this.dot.dy;
+
+                        // 3. Boundary Check (Dot Task: Keep it inside)
+                        if (this.dot.x + R > W || this.dot.x - R < 0) {
+                            this.dot.dx *= -1;
+                            audio.playTone(200, 'sawtooth', 0.02, 0, 0.05);
+                        }
+                        if (this.dot.y + R > H || this.dot.y - R < 0) {
+                            this.dot.dy *= -1;
+                            audio.playTone(200, 'sawtooth', 0.02, 0, 0.05);
+                        }
+
+                        // 4. Draw Dot
+                        this.ctx.beginPath();
+                        this.ctx.arc(this.dot.x, this.dot.y, R, 0, Math.PI * 2);
+                        this.ctx.fillStyle = '#00f3ff';
+                        this.ctx.shadowColor = '#00f3ff';
+                        this.ctx.shadowBlur = 15;
+                        this.ctx.fill();
+                        this.ctx.shadowBlur = 0; // Reset shadow
+
+                        // 5. Draw Target Box (Target Task: Keep dot centered in box by clicking)
+                        const centerX = W / 2;
+                        const centerY = H / 2;
+                        const targetSize = 60;
+                        this.ctx.strokeStyle = '#ff9900';
+                        this.ctx.lineWidth = 2;
+                        this.ctx.strokeRect(centerX - targetSize/2, centerY - targetSize/2, targetSize, targetSize);
+                        
+                        // 6. Check for failure (Dot too far from center)
+                        const distanceFromCenter = Math.sqrt(Math.pow(this.dot.x - centerX, 2) + Math.pow(this.dot.y - centerY, 2));
+                        const maxDistance = 150; 
+
+                        if (distanceFromCenter > maxDistance) {
+                            gameApp.gameOver();
+                            return;
+                        }
+                        
+                        // 7. Request next frame
+                        this.animationFrame = requestAnimationFrame(() => this.animate());
+                    },
+                    
+                    // Mouse click on canvas influences dot direction
+                    handleCanvasClick(e) {
+                        if (!gameApp.state.active) return;
+                        
+                        const rect = this.canvas.getBoundingClientRect();
+                        const clickX = e.clientX - rect.left;
+                        const clickY = e.clientY - rect.top;
+
+                        const targetX = this.canvas.width / 2;
+                        const targetY = this.canvas.height / 2;
+
+                        // Calculate new direction vector pointing towards the center target
+                        let newDx = targetX - this.dot.x;
+                        let newDy = targetY - this.dot.y;
+
+                        // Normalize and scale the vector to maintain speed
+                        const magnitude = Math.sqrt(newDx * newDx + newDy * newDy);
+                        const speed = 2 + (gameApp.state.score / 5); // Speed up based on score
+                        
+                        this.dot.dx = (newDx / magnitude) * speed;
+                        this.dot.dy = (newDy / magnitude) * speed;
+                        
+                        audio.playTone(880, 'sine', 0.05, 0, 0.1);
+                        
+                        // Small bounce effect when clicked
+                        this.dot.dx *= 0.8; 
+                        this.dot.dy *= 0.8;
+                    },
+
+                    stop() {
+                        if (this.animationFrame) cancelAnimationFrame(this.animationFrame);
+                    }
+                },
+                
+                // --- GAME 5: PATH FINDER ---
+                pathfinder: {
+                    gridSize: 4,
+                    pathLength: 3,
+                    path: [],
+                    playerPath: [],
+                    startCell: null,
+                    endCell: null,
+                    stage: 'MEMORIZE', // MEMORIZE, RECALL, COMPLETE
+                    pathTimeout: null,
+
+                    start() {
+                        this.pathLength = 3;
+                        this.path = [];
+                        this.playerPath = [];
+                        this.renderGrid();
+                        this.nextRound();
+                    },
+
+                    renderGrid() {
+                        const grid = document.getElementById('path-finder-grid');
+                        grid.innerHTML = '';
+                        for(let i=0; i < this.gridSize * this.gridSize; i++) {
+                            const cell = document.createElement('div');
+                            cell.className = 'path-cell text-gray-400 font-bold';
+                            cell.dataset.index = i;
+                            cell.dataset.row = Math.floor(i / this.gridSize);
+                            cell.dataset.col = i % this.gridSize;
+                            cell.addEventListener('click', (e) => this.handleClick(e.currentTarget));
+                            grid.appendChild(cell);
+                        }
+                    },
+
+                    getCells() { return document.querySelectorAll('#path-finder-grid .path-cell'); },
+
+                    nextRound() {
+                        gameApp.state.active = false;
+                        this.pathLength = 3 + Math.floor(gameApp.state.score / 2); // Increase path complexity
+                        this.path = [];
+                        this.playerPath = [];
+                        this.stage = 'MEMORIZE';
+                        this.updateStageUI();
+                        this.resetCells();
+                        
+                        // 1. Generate path
+                        this.generatePath();
+
+                        // 2. Show path
+                        this.showPath();
+                    },
+
+                    resetCells() {
+                        this.getCells().forEach(cell => {
+                            cell.classList.remove('start', 'end', 'path-visible', 'player-path');
+                            cell.textContent = '';
+                        });
+                    },
+                    
+                    generatePath() {
+                        const allCells = Array.from({ length: this.gridSize * this.gridSize }, (_, i) => i);
+                        
+                        // Pick unique start and end points
+                        let start, end;
+                        do {
+                            start = allCells[Math.floor(Math.random() * allCells.length)];
+                            end = allCells[Math.floor(Math.random() * allCells.length)];
+                        } while (start === end);
+
+                        this.startCell = start;
+                        this.endCell = end;
+                        
+                        this.path.push(start);
+                        let current = start;
+                        
+                        // Random walk (BFS-like)
+                        for (let i = 0; i < this.pathLength - 1; i++) {
+                            const neighbors = this.getNeighbors(current).filter(n => !this.path.includes(n));
+                            if (neighbors.length === 0) {
+                                // Simple path generation failed, restart
+                                this.path = [];
+                                return this.generatePath();
+                            }
+                            current = neighbors[Math.floor(Math.random() * neighbors.length)];
+                            this.path.push(current);
+                        }
+                        
+                        // Ensure last cell is NOT the end cell for a simple path
+                        if (this.path[this.path.length - 1] === end) {
+                            // If it accidentally landed on the end, cut it short and try again
+                            this.path.pop();
+                            if (this.path.length < 1) return this.generatePath();
+                        }
+                        
+                        this.path.push(end); // The final cell is the official end point
+                        
+                        // Apply classes
+                        const cells = this.getCells();
+                        cells[start].classList.add('start');
+                        cells[end].classList.add('end');
+                        cells[start].textContent = 'S';
+                        cells[end].textContent = 'E';
+                    },
+
+                    getNeighbors(index) {
+                        const row = Math.floor(index / this.gridSize);
+                        const col = index % this.gridSize;
+                        const neighbors = [];
+
+                        // Up, Down, Left, Right
+                        const moves = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+                        moves.forEach(([dr, dc]) => {
+                            const newRow = row + dr;
+                            const newCol = col + dc;
+                            
+                            if (newRow >= 0 && newRow < this.gridSize && newCol >= 0 && newCol < this.gridSize) {
+                                neighbors.push(newRow * this.gridSize + newCol);
+                            }
+                        });
+                        return neighbors;
+                    },
+
+                    showPath() {
+                        const cells = this.getCells();
+                        this.path.forEach((index, i) => {
+                            setTimeout(() => {
+                                if(i > 0 && i < this.path.length - 1) {
+                                    cells[index].classList.add('path-visible');
+                                    audio.playTone(440 + (i*50), 'sine', 0.1);
+                                }
+                            }, i * 300);
+                        });
+                        
+                        // Hide path and enter recall stage
+                        this.pathTimeout = setTimeout(() => {
+                            cells.forEach((cell, i) => {
+                                if(i !== this.startCell && i !== this.endCell) {
+                                    cell.classList.remove('path-visible');
+                                }
+                            });
+                            this.stage = 'RECALL';
+                            this.updateStageUI();
+                            gameApp.state.active = true;
+                        }, this.path.length * 300 + 1000);
+                    },
+
+                    handleClick(cell) {
+                        if (!gameApp.state.active || this.stage !== 'RECALL') return;
+                        
+                        const index = parseInt(cell.dataset.index);
+
+                        // If player clicks the start cell (S) first, that's okay
+                        if (this.playerPath.length === 0 && index === this.startCell) {
+                            this.playerPath.push(index);
+                            cell.classList.add('player-path');
+                            audio.playTone(300, 'triangle', 0.05);
+                            return;
+                        }
+                        
+                        // Must be a neighbor of the last cell in playerPath
+                        const lastIndex = this.playerPath[this.playerPath.length - 1];
+                        if (this.playerPath.length > 0 && this.getNeighbors(lastIndex).includes(index)) {
+                            // Valid move
+                            this.playerPath.push(index);
+                            cell.classList.add('player-path');
+                            audio.playTone(400 + (this.playerPath.length*50), 'triangle', 0.05);
+                            
+                            // Check if move is wrong part of the path (only check non-start cells)
+                            const currentStep = this.playerPath.length - 1;
+                            if (currentStep < this.path.length && index !== this.path[currentStep]) {
+                                gameApp.gameOver();
+                                return;
+                            }
+                            
+                            // Check for completion
+                            if (index === this.endCell) {
+                                if (this.playerPath.length === this.path.length) {
+                                    // Success
+                                    this.stage = 'COMPLETE';
+                                    this.updateStageUI();
+                                    gameApp.updateScore(gameApp.state.score + 1);
+                                    gameApp.state.active = false;
+                                    audio.playWin();
+                                    setTimeout(() => this.nextRound(), 1500);
+                                } else {
+                                    // Game over: Reached end, but took a longer path
+                                    gameApp.gameOver();
+                                }
+                            }
+                        } else {
+                            // Invalid move (not a neighbor or not the start)
+                            gameApp.gameOver();
+                        }
+                    },
+
+                    updateStageUI() {
+                        document.getElementById('path-round').textContent = gameApp.state.score + 1;
+                        document.getElementById('path-stage').textContent = this.stage;
+                        const statusEl = document.getElementById('path-stage');
+                        statusEl.classList.remove('text-neon-blue', 'text-neon-red', 'text-neon-teal');
+                        if (this.stage === 'MEMORIZE') statusEl.classList.add('text-neon-blue');
+                        if (this.stage === 'RECALL') statusEl.classList.add('text-neon-red');
+                        if (this.stage === 'COMPLETE') statusEl.classList.add('text-neon-teal');
+                    }
+                },
+                
+                // --- GAME 6: PATTERN MATRIX (RAVEN'S) ---
+                matrix: {
+                    answerIndex: -1,
+                    
+                    // SVG Drawing Functions (Simple geometric shapes)
+                    shapes: [
+                        // 0: Circle
+                        (color) => `<circle cx="50" cy="50" r="40" stroke="${color}" />`,
+                        // 1: Square
+                        (color) => `<rect x="10" y="10" width="80" height="80" stroke="${color}" />`,
+                        // 2: Triangle
+                        (color) => `<polygon points="50,10 90,90 10,90" stroke="${color}" />`,
+                        // 3: Line (Vertical)
+                        (color) => `<line x1="50" y1="10" x2="50" y2="90" stroke="${color}" stroke-width="6" />`,
+                        // 4: Line (Horizontal)
+                        (color) => `<line x1="10" y1="50" x2="90" y2="50" stroke="${color}" stroke-width="6" />`,
+                        // 5: Cross
+                        (color) => `<line x1="10" y1="10" x2="90" y2="90" stroke="${color}" stroke-width="6" />` +
+                                   `<line x1="90" y1="10" x2="10" y2="90" stroke="${color}" stroke-width="6" />`
+                    ],
+                    
+                    colors: ['#00f3ff', '#ff00aa', '#0aff0a', '#fcee0a'], // Neon Blue, Pink, Green, Yellow
+
+                    start() {
+                        this.nextRound();
+                    },
+                    
+                    nextRound() {
+                        gameApp.state.active = true;
+                        this.generateMatrix();
+                    },
+
+                    getSVG(shapeIndex, colorIndex, fill=false) {
+                        const color = this.colors[colorIndex];
+                        const svg = `<svg viewBox="0 0 100 100" class="${fill ? 'fill-current' : ''}" style="stroke: ${color}; color: ${color};">` + 
+                                    this.shapes[shapeIndex](color) + 
+                                    `</svg>`;
+                        return svg;
+                    },
+
+                    generateMatrix() {
+                        // 1. Define the rule type (0-2)
+                        const ruleType = Math.floor(Math.random() * 3);
+                        
+                        // 2. Select base parameters
+                        let p1, p2;
+                        p1 = Math.floor(Math.random() * this.shapes.length); // Primary feature (e.g., Shape)
+                        p2 = Math.floor(Math.random() * this.colors.length);  // Secondary feature (e.g., Color)
+
+                        // 3. Generate the 3x3 matrix values (an array of 9 objects {shapeIndex, colorIndex})
+                        let matrixData = [];
+                        let correctPiece = {};
+
+                        if (ruleType === 0) { // Rule 1: Fixed change across columns
+                            // Row 1: P1, P1+1, P1+2
+                            // Row 2: P2, P2+1, P2+2
+                            // Row 3: P3, P3+1, P3+2
+                            
+                            let startFeature = Math.floor(Math.random() * (this.shapes.length - 2)); // Ensure space for P+1, P+2
+                            let changingFeature = Math.random() < 0.5 ? 'shape' : 'color';
+                            
+                            for (let r = 0; r < 3; r++) {
+                                for (let c = 0; c < 3; c++) {
+                                    let shape = changingFeature === 'shape' ? (startFeature + r * 1 + c) % this.shapes.length : p1;
+                                    let color = changingFeature === 'color' ? (p2 + c + r) % this.colors.length : p2;
+                                    matrixData.push({ shape: shape, color: color });
+                                }
+                            }
+                            
+                            // Correct piece is what should be at index 8 (R3, C3)
+                            correctPiece = matrixData[8];
+
+                        } else if (ruleType === 1) { // Rule 2: Addition/Subtraction of elements (Simple XOR logic)
+                            // C3 = C1 + C2 (or C1 - C2)
+                            // We will use 0 for absence, 1 for presence of a single shape/color
+                            
+                            const featureIndex = Math.floor(Math.random() * this.shapes.length); // The base shape that either exists or not
+                            const featureColor = Math.floor(Math.random() * this.colors.length); 
+                            const logicType = Math.random() < 0.5 ? 'add' : 'subtract'; // Add (C1 OR C2) or Subtract (C1 AND NOT C2)
+
+                            for (let r = 0; r < 3; r++) {
+                                const val1 = Math.random() < 0.5 ? 1 : 0;
+                                const val2 = Math.random() < 0.5 ? 1 : 0;
+                                
+                                let val3;
+                                if (logicType === 'add') {
+                                    val3 = val1 || val2; // Union logic
+                                } else {
+                                    val3 = val1 && !val2; // Only C1, not C2
+                                }
+
+                                matrixData.push({ shape: val1 ? featureIndex : -1, color: featureColor }); // C1
+                                matrixData.push({ shape: val2 ? featureIndex : -1, color: featureColor }); // C2
+                                matrixData.push({ shape: val3 ? featureIndex : -1, color: featureColor }); // C3
+                            }
+                            
+                            // Correct piece is at index 8 (R3, C3)
+                            correctPiece = matrixData[8];
+                            
+                        } else { // Rule 3: Vertical or Horizontal progression (e.g. number of items)
+                            const isVertical = Math.random() < 0.5;
+                            const shape = Math.floor(Math.random() * this.shapes.length);
+                            const color = Math.floor(Math.random() * this.colors.length);
+                            
+                            for(let i=0; i<9; i++) matrixData.push({});
+
+                            for (let i = 0; i < 3; i++) {
+                                for (let j = 0; j < 3; j++) {
+                                    let count;
+                                    if (isVertical) {
+                                        count = (i + j) % 3 + 1; // Row + Column progression
+                                        matrixData[i * 3 + j] = { shape: shape, color: color, count: count };
+                                    } else {
+                                        count = (i * 2 + j) % 3 + 1; // Faster row progression
+                                        matrixData[i * 3 + j] = { shape: shape, color: color, count: count };
+                                    }
+                                }
+                            }
+                            
+                            correctPiece = matrixData[8];
+                        }
+                        
+                        // 4. Set the missing piece (R3, C3, which is index 8)
+                        matrixData[8] = null;
+
+                        // 5. Generate options (1 correct + 7 decoys)
+                        let options = [correctPiece];
+                        let decoyCount = 0;
+                        while(options.length < 8 && decoyCount < 100) {
+                            let decoy = this.generateDecoy(correctPiece, ruleType, this.shapes.length, this.colors.length);
+                            // Check for uniqueness against all existing options
+                            if (!options.some(opt => this.piecesMatch(opt, decoy))) {
+                                options.push(decoy);
+                            }
+                            decoyCount++;
+                        }
+                        
+                        // Shuffle options and assign answer index
+                        options = this.shuffleArray(options);
+                        this.answerIndex = options.findIndex(piece => this.piecesMatch(piece, correctPiece));
+
+                        // 6. Render the grid and options
+                        this.renderMatrix(matrixData);
+                        this.renderOptions(options);
+                    },
+
+                    generateDecoy(correctPiece, ruleType, maxShapes, maxColors) {
+                        let decoy = {};
+                        
+                        if(ruleType === 0 || ruleType === 3) {
+                             // Change one feature of the correct piece randomly
+                            const changeType = Math.floor(Math.random() * 2); // 0=shape, 1=color
+                            decoy = {...correctPiece};
+                            
+                            if (changeType === 0) {
+                                decoy.shape = (correctPiece.shape + 1 + Math.floor(Math.random() * (maxShapes-1))) % maxShapes;
+                            } else {
+                                decoy.color = (correctPiece.color + 1 + Math.floor(Math.random() * (maxColors-1))) % maxColors;
+                            }
+                            if (ruleType === 3) { // For count rules, change count
+                                decoy.count = (correctPiece.count % 3) + 1;
+                            }
+                        } else if (ruleType === 1) {
+                            // Simple change of state (e.g. present vs absent)
+                            decoy = {...correctPiece};
+                            decoy.shape = decoy.shape === -1 ? p1 : -1;
+                        }
+                        return decoy;
+                    },
+                    
+                    piecesMatch(p1, p2) {
+                        if (!p1 || !p2) return p1 === p2;
+                        return p1.shape === p2.shape && 
+                               p1.color === p2.color && 
+                               p1.count === p2.count;
+                    },
+
+                    renderMatrix(data) {
+                        const grid = document.getElementById('matrix-main-grid');
+                        grid.innerHTML = '';
+
+                        data.forEach((piece, index) => {
+                            const cell = document.createElement('div');
+                            cell.className = 'matrix-cell';
+                            
+                            if (index === 8) {
+                                cell.classList.add('missing');
+                                cell.innerHTML = '?';
+                            } else if (piece) {
+                                if (piece.count > 0) {
+                                    // Render multiple shapes for Rule 3
+                                    let html = '';
+                                    for(let i=0; i<piece.count; i++) {
+                                        const scale = 1 - (piece.count * 0.1);
+                                        const offset = (i - (piece.count - 1) / 2) * 5;
+                                        html += `<div style="position: absolute; transform: translate(${offset}px, ${offset}px) scale(${scale});">${this.getSVG(piece.shape, piece.color)}</div>`;
+                                    }
+                                    cell.style.position = 'relative';
+                                    cell.innerHTML = html;
+                                } else if (piece.shape >= 0) {
+                                    cell.innerHTML = this.getSVG(piece.shape, piece.color);
+                                }
+                            }
+                            grid.appendChild(cell);
+                        });
+                    },
+
+                    renderOptions(options) {
+                        const grid = document.getElementById('matrix-options-grid');
+                        grid.innerHTML = '';
+                        
+                        options.forEach((piece, index) => {
+                            const option = document.createElement('div');
+                            option.className = 'matrix-option';
+                            option.dataset.index = index;
+
+                            if (piece.count > 0) {
+                                // Render multiple shapes for Rule 3
+                                let html = '';
+                                for(let i=0; i<piece.count; i++) {
+                                    const scale = 1 - (piece.count * 0.1);
+                                    const offset = (i - (piece.count - 1) / 2) * 5;
+                                    html += `<div style="position: absolute; transform: translate(${offset}px, ${offset}px) scale(${scale});">${this.getSVG(piece.shape, piece.color)}</div>`;
+                                }
+                                option.style.position = 'relative';
+                                option.innerHTML = html;
+                            } else if (piece.shape >= 0) {
+                                option.innerHTML = this.getSVG(piece.shape, piece.color);
+                            }
+                            
+                            option.addEventListener('click', (e) => this.handleOptionClick(e.currentTarget));
+                            grid.appendChild(option);
+                        });
+                    },
+                    
+                    handleOptionClick(target) {
+                        if (!gameApp.state.active) return;
+                        
+                        // Visual selection feedback
+                        document.querySelectorAll('.matrix-option').forEach(opt => opt.classList.remove('selected'));
+                        target.classList.add('selected');
+
+                        gameApp.state.active = false;
+                        const selectedIndex = parseInt(target.dataset.index);
+
+                        if (selectedIndex === this.answerIndex) {
+                            gameApp.updateScore(gameApp.state.score + 1);
+                            audio.playWin();
+                            
+                            // Highlight correct answer in the grid
+                            const missingCell = document.querySelector('.matrix-cell.missing');
+                            if(missingCell) {
+                                missingCell.classList.remove('missing');
+                                missingCell.classList.add('border-neon-green', 'shadow-[0_0_10px_#0aff0a]');
+                                missingCell.innerHTML = target.innerHTML;
+                            }
+                            
+                            setTimeout(() => this.nextRound(), 1500);
+                        } else {
+                            gameApp.gameOver();
+                        }
+                    },
+
+                    shuffleArray(array) {
+                        for (let i = array.length - 1; i > 0; i--) {
+                            const j = Math.floor(Math.random() * (i + 1));
+                            [array[i], array[j]] = [array[j], array[i]];
+                        }
+                        return array;
+                    }
+                },
+            },
+
+            // --- CORE FUNCTIONS ---
+
+            loadGame(gameName) {
+                audio.init(); // Initialize audio on first user click
+                this.state.current = gameName;
+                this.state.score = 0;
+                this.updateScore(0); // Set to 0 and update display
+                this.state.active = true;
+                
+                // Hide menu, show game container
+                this.elements.menu.classList.add('hidden');
+                this.elements.gameContainer.classList.remove('hidden');
+
+                // Update common UI elements
+                this.elements.title.textContent = this.getGameInfo(gameName).title;
+                this.elements.instruction.textContent = this.getGameInfo(gameName).instruction;
+
+                // Hide all game views
+                Object.values(this.elements.views).forEach(view => view.classList.add('hidden'));
+
+                // Show and start the selected game
+                const view = this.elements.views[gameName];
+                if (view) {
+                    view.classList.remove('hidden');
+                    this.games[gameName].start();
+                }
+
+                // Attach game-specific listeners
+                this.attachListeners(gameName);
+            },
+
+            attachListeners(gameName) {
+                // Remove all previous listeners to prevent duplicates
+                this.removeListeners(); 
+                
+                if (gameName === 'sequence') {
+                    document.querySelectorAll('.seq-btn').forEach(btn => {
+                        const index = parseInt(btn.dataset.id);
+                        btn.listener = () => this.games.sequence.handleInput(index);
+                        btn.addEventListener('click', btn.listener);
+                    });
+                } else if (gameName === 'stroop') {
+                    document.querySelectorAll('.stroop-btn').forEach(btn => {
+                        const color = btn.dataset.color;
+                        btn.listener = () => this.games.stroop.handleInput(color);
+                        btn.addEventListener('click', btn.listener);
+                    });
+                } else if (gameName === 'dual') {
+                    const canvas = document.getElementById('dual-task-canvas');
+                    canvas.listener = (e) => this.games.dual.handleCanvasClick(e);
+                    canvas.addEventListener('click', canvas.listener);
+                }
+                // Reflex, Pathfinder, and Matrix use internal listeners defined during setup/render
+            },
+
+            removeListeners() {
+                // Clean up Sequence listeners
+                document.querySelectorAll('.seq-btn').forEach(btn => {
+                    if (btn.listener) {
+                        btn.removeEventListener('click', btn.listener);
+                        btn.listener = null;
+                    }
+                });
+                // Clean up Stroop listeners
+                document.querySelectorAll('.stroop-btn').forEach(btn => {
+                    if (btn.listener) {
+                        btn.removeEventListener('click', btn.listener);
+                        btn.listener = null;
+                    }
+                });
+                // Clean up Dual listeners
+                const canvas = document.getElementById('dual-task-canvas');
+                if (canvas && canvas.listener) {
+                    canvas.removeEventListener('click', canvas.listener);
+                    canvas.listener = null;
+                }
+                // Clean up Matrix listeners (they are self-cleaned on nextRound)
+            },
+
+            updateScore(newScore) {
+                this.state.score = newScore;
+                this.elements.score.textContent = newScore;
+            },
+
+            gameOver() {
+                this.state.active = false;
+                audio.playFail();
+
+                // Stop game-specific loops/timers
+                if (this.state.current === 'stroop') {
+                    cancelAnimationFrame(this.games.stroop.timer);
+                } else if (this.state.current === 'reflex') {
+                    clearTimeout(this.games.reflex.decayTimer);
+                    clearInterval(this.games.reflex.roundTimer);
+                } else if (this.state.current === 'dual') {
+                    this.games.dual.stop();
+                } else if (this.state.current === 'pathfinder') {
+                     clearTimeout(this.games.pathfinder.pathTimeout);
+                }
+
+                this.elements.finalScore.textContent = this.state.score;
+                
+                // --- APPLY USER REQUEST: ONLY SAVE SCORE > 0 ---
+                if (this.state.score > 0) {
+                    Leaderboard.add(this.state.current, this.state.score);
+                    this.elements.gameOverMessage.textContent = "Cognitive capacity limit reached. Your score has been recorded.";
+                } else {
+                     this.elements.gameOverMessage.textContent = "Immediate failure. Score not recorded.";
+                }
+                
+                Leaderboard.renderList(this.state.current, 'leaderboard-list');
+
+                // Show modal
+                this.elements.modal.classList.remove('hidden');
+                this.elements.gameContainer.classList.add('hidden');
+            },
+
+            restartGame() {
+                this.elements.modal.classList.add('hidden');
+                this.loadGame(this.state.current);
+            },
+
+            returnToMenu() {
+                // Ensure all game loops are stopped before returning
+                if (this.state.current === 'stroop') {
+                    cancelAnimationFrame(this.games.stroop.timer);
+                } else if (this.state.current === 'reflex') {
+                    clearTimeout(this.games.reflex.decayTimer);
+                    clearInterval(this.games.reflex.roundTimer);
+                } else if (this.state.current === 'dual') {
+                    this.games.dual.stop();
+                } else if (this.state.current === 'pathfinder') {
+                     clearTimeout(this.games.pathfinder.pathTimeout);
+                }
+
+                this.state.active = false;
+                this.state.current = null;
+                this.elements.modal.classList.add('hidden');
+                this.elements.gameContainer.classList.add('hidden');
+                this.elements.menu.classList.remove('hidden');
+            },
+
+            getGameInfo(gameName) {
+                switch(gameName) {
+                    case 'sequence':
+                        return { title: 'Neuro Sequence', instruction: 'Memorize and repeat the growing sequence of lights and tones.' };
+                    case 'stroop':
+                        return { title: 'Chroma Logic', instruction: 'Click the button matching the *ink color* of the word, ignoring the text itself.' };
+                    case 'reflex':
+                        return { title: 'Reflex Grid', instruction: 'Click the red target squares as quickly as possible before they fade out.' };
+                    case 'dual':
+                        return { title: 'Dual Task Matrix', instruction: 'Solve the math problem AND use the canvas (click) to keep the dot near the center target.' };
+                    case 'pathfinder':
+                         return { title: 'Path Finder', instruction: 'Memorize the path shown from S to E, then recreate it exactly without errors.' };
+                    case 'matrix':
+                         return { title: 'Pattern Matrix', instruction: 'Analyze the 3x3 pattern grid to deduce the rule and select the correct missing piece.' };
+                    default:
+                        return { title: 'Cortex Module', instruction: 'Engage brain.' };
+                }
+            }
+        };
+
+        // Initialize Dual Task Canvas resize listener for responsiveness
+        window.addEventListener('resize', () => {
+            const canvas = document.getElementById('dual-task-canvas');
+            if (canvas) {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                // Maintain aspect ratio, or use fixed size
+                canvas.width = rect.width;
+                canvas.height = 300; // Fixed height for canvas section
+            }
+        });
+        // Initial setup for dual task canvas size
+        window.addEventListener('load', () => {
+             const canvas = document.getElementById('dual-task-canvas');
+             if (canvas) {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                canvas.width = rect.width;
+                canvas.height = 300;
+            }
+        });
+
+    </script>
+</body>
+</html>
