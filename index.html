@@ -10,6 +10,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght==400;600&display=swap" rel="stylesheet">
     <!-- Icons -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.1/lucide.min.js"></script>
+    <!-- Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
 
     <script>
         tailwind.config = {
@@ -39,6 +41,7 @@
                     animation: {
                         'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
                         'glow': 'glow 2s ease-in-out infinite alternate',
+                        'bounce-slow': 'bounce 2s infinite',
                     },
                     keyframes: {
                         glow: {
@@ -177,17 +180,24 @@
             align-items: center;
             justify-content: center;
             transition: all 0.1s;
+            overflow: hidden;
+            position: relative;
         }
         .matrix-cell.missing {
             background-color: #05050a;
             border: 2px dashed #ff00aa;
         }
-        .matrix-cell svg {
+        .matrix-cell svg,
+        .matrix-option svg {
             width: 70%;
             height: 70%;
             fill: none;
             stroke-width: 4;
             stroke-linecap: round;
+        }
+        .matrix-cell svg line,
+        .matrix-option svg line {
+            stroke-width: 6;
         }
 
         #matrix-options-grid {
@@ -206,6 +216,8 @@
             justify-content: center;
             cursor: pointer;
             transition: all 0.1s;
+            overflow: hidden;
+            position: relative;
         }
         .matrix-option:hover {
             border-color: #ff00aa;
@@ -241,7 +253,7 @@
         }
     </style>
 </head>
-<body class="font-rajdhani h-screen flex flex-col">
+<body class="font-rajdhani min-h-screen h-screen flex flex-col overflow-y-auto">
 
     <!-- CRT Overlay -->
     <div class="scanlines"></div>
@@ -260,10 +272,10 @@
     </header>
 
     <!-- Main Content Area -->
-    <main class="flex-1 relative overflow-hidden flex items-center justify-center p-4">
+    <main class="flex-1 relative overflow-y-auto flex flex-col items-center p-4">
         
         <!-- Background Decoration -->
-        <div class="absolute inset-0 z-0 opacity-20 pointer-events-none">
+        <div class="fixed inset-0 z-0 opacity-20 pointer-events-none">
             <div class="absolute top-1/4 left-1/4 w-96 h-96 bg-neon-purple rounded-full blur-[128px]"></div>
             <div class="absolute bottom-1/4 right-1/4 w-96 h-96 bg-neon-blue rounded-full blur-[128px]"></div>
         </div>
@@ -371,6 +383,14 @@
 
         <!-- GAME CONTAINER -->
         <div id="game-container" class="hidden z-10 w-full max-w-2xl glass-panel rounded-2xl p-6 md:p-8 relative">
+            <!-- START GAME OVERLAY -->
+            <div id="start-game-overlay" class="hidden absolute inset-0 z-50 bg-black/80 flex flex-col items-center justify-center backdrop-blur-sm rounded-2xl">
+                <h3 class="text-3xl font-orbitron font-bold text-white mb-6">READY?</h3>
+                <button onclick="gameApp.startGame()" class="px-8 py-4 bg-neon-blue text-black font-bold font-orbitron text-xl rounded hover:bg-white hover:scale-105 transition shadow-[0_0_20px_rgba(0,243,255,0.5)]">
+                    START GAME
+                </button>
+            </div>
+
             <!-- Game Header -->
             <div class="flex justify-between items-center mb-8 pb-4 border-b border-gray-700">
                 <div>
@@ -499,6 +519,7 @@
         <div id="game-over-modal" class="hidden absolute inset-0 z-50 bg-black/90 flex items-center justify-center backdrop-blur-sm">
             <div class="glass-panel p-8 rounded-2xl text-center max-w-sm w-full border-neon-red transform scale-100 animate-pulse-fast">
                 <h2 class="text-4xl font-orbitron font-bold text-white mb-2">MODULE FAILED</h2>
+                <div id="game-over-emoji" class="mb-4 h-16 flex items-center justify-center"></div>
                 <div class="text-6xl font-bold text-neon-red mb-4" id="final-score">0</div>
                 <p class="text-gray-400 mb-6" id="game-over-message">Cognitive capacity limit reached.</p>
 
@@ -1222,7 +1243,7 @@
 
                     nextRound() {
                         gameApp.state.active = false;
-                        this.pathLength = 3 + Math.floor(gameApp.state.score / 2); // Increase path complexity
+                        this.pathLength = Math.min(12, 3 + Math.floor(gameApp.state.score / 2)); // Increase path complexity, capped at 12
                         this.path = [];
                         this.playerPath = [];
                         this.stage = 'MEMORIZE';
@@ -1244,48 +1265,33 @@
                     },
                     
                     generatePath() {
-                        const allCells = Array.from({ length: this.gridSize * this.gridSize }, (_, i) => i);
+                        // 1. Pick random Start
+                        this.startCell = Math.floor(Math.random() * (this.gridSize * this.gridSize));
                         
-                        // Pick unique start and end points
-                        let start, end;
-                        do {
-                            start = allCells[Math.floor(Math.random() * allCells.length)];
-                            end = allCells[Math.floor(Math.random() * allCells.length)];
-                        } while (start === end);
-
-                        this.startCell = start;
-                        this.endCell = end;
+                        this.path = [this.startCell];
+                        let current = this.startCell;
                         
-                        this.path.push(start);
-                        let current = start;
-                        
-                        // Random walk (BFS-like)
-                        for (let i = 0; i < this.pathLength - 1; i++) {
+                        // 2. Walk randomly to generate path
+                        for (let i = 0; i < this.pathLength; i++) {
                             const neighbors = this.getNeighbors(current).filter(n => !this.path.includes(n));
+                            
                             if (neighbors.length === 0) {
-                                // Simple path generation failed, restart
-                                this.path = [];
+                                // Stuck (no unvisited neighbors). Restart generation.
                                 return this.generatePath();
                             }
+                            
                             current = neighbors[Math.floor(Math.random() * neighbors.length)];
                             this.path.push(current);
                         }
                         
-                        // Ensure last cell is NOT the end cell for a simple path
-                        if (this.path[this.path.length - 1] === end) {
-                            // If it accidentally landed on the end, cut it short and try again
-                            this.path.pop();
-                            if (this.path.length < 1) return this.generatePath();
-                        }
-                        
-                        this.path.push(end); // The final cell is the official end point
+                        this.endCell = current;
                         
                         // Apply classes
                         const cells = this.getCells();
-                        cells[start].classList.add('start');
-                        cells[end].classList.add('end');
-                        cells[start].textContent = 'S';
-                        cells[end].textContent = 'E';
+                        cells[this.startCell].classList.add('start');
+                        cells[this.endCell].classList.add('end');
+                        cells[this.startCell].textContent = 'S';
+                        cells[this.endCell].textContent = 'E';
                     },
 
                     getNeighbors(index) {
@@ -1586,7 +1592,7 @@
                                     for(let i=0; i<piece.count; i++) {
                                         const scale = 1 - (piece.count * 0.1);
                                         const offset = (i - (piece.count - 1) / 2) * 5;
-                                        html += `<div style="position: absolute; transform: translate(${offset}px, ${offset}px) scale(${scale});">${this.getSVG(piece.shape, piece.color)}</div>`;
+                                        html += `<div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; transform: translate(${offset}px, ${offset}px) scale(${scale});">${this.getSVG(piece.shape, piece.color)}</div>`;
                                     }
                                     cell.style.position = 'relative';
                                     cell.innerHTML = html;
@@ -1613,7 +1619,7 @@
                                 for(let i=0; i<piece.count; i++) {
                                     const scale = 1 - (piece.count * 0.1);
                                     const offset = (i - (piece.count - 1) / 2) * 5;
-                                    html += `<div style="position: absolute; transform: translate(${offset}px, ${offset}px) scale(${scale});">${this.getSVG(piece.shape, piece.color)}</div>`;
+                                    html += `<div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; transform: translate(${offset}px, ${offset}px) scale(${scale});">${this.getSVG(piece.shape, piece.color)}</div>`;
                                 }
                                 option.style.position = 'relative';
                                 option.innerHTML = html;
@@ -1670,8 +1676,9 @@
                 audio.init(); // Initialize audio on first user click
                 this.state.current = gameName;
                 this.state.score = 0;
+                this.state.currentHighScore = Leaderboard.getBest(gameName); // Track high score for confetti
                 this.updateScore(0); // Set to 0 and update display
-                this.state.active = true;
+                this.state.active = false;
                 
                 // Hide menu, show game container
                 this.elements.menu.classList.add('hidden');
@@ -1684,15 +1691,26 @@
                 // Hide all game views
                 Object.values(this.elements.views).forEach(view => view.classList.add('hidden'));
 
-                // Show and start the selected game
+                // Show the selected game view
                 const view = this.elements.views[gameName];
                 if (view) {
                     view.classList.remove('hidden');
-                    this.games[gameName].start();
                 }
+
+                // Show Start Overlay
+                document.getElementById('start-game-overlay').classList.remove('hidden');
 
                 // Attach game-specific listeners
                 this.attachListeners(gameName);
+            },
+
+            startGame() {
+                document.getElementById('start-game-overlay').classList.add('hidden');
+                this.state.active = true;
+                const gameName = this.state.current;
+                if (this.games[gameName]) {
+                    this.games[gameName].start();
+                }
             },
 
             attachListeners(gameName) {
@@ -1744,6 +1762,15 @@
             },
 
             updateScore(newScore) {
+                if (newScore > this.state.currentHighScore) {
+                    // Fire confetti if high score is beaten
+                    confetti({
+                        particleCount: 100,
+                        spread: 70,
+                        origin: { y: 0.6 },
+                        colors: ['#00f3ff', '#bc13fe', '#0aff0a', '#ff003c', '#fcee0a']
+                    });
+                }
                 this.state.score = newScore;
                 this.elements.score.textContent = newScore;
             },
@@ -1765,6 +1792,12 @@
                 }
 
                 this.elements.finalScore.textContent = this.state.score;
+                
+                // Show Crying Emoji
+                const emojiContainer = document.getElementById('game-over-emoji');
+                if(emojiContainer) {
+                    emojiContainer.innerHTML = '<div class="text-6xl animate-bounce-slow">😭</div>';
+                }
                 
                 // --- APPLY USER REQUEST: ONLY SAVE SCORE > 0 ---
                 if (this.state.score > 0) {
@@ -1802,6 +1835,7 @@
                 this.state.active = false;
                 this.state.current = null;
                 this.elements.modal.classList.add('hidden');
+                document.getElementById('start-game-overlay').classList.add('hidden');
                 this.elements.gameContainer.classList.add('hidden');
                 this.elements.menu.classList.remove('hidden');
             },
